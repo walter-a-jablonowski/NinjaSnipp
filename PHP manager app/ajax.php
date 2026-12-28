@@ -12,6 +12,9 @@ use SnippetManager\UserStore;
 require_once 'vendor/autoload.php';
 require_once 'lib/functions.php';
 
+// A PHP warning printed into the answer would break its JSON; it goes to the log
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
 
 header('Content-Type: application/json');
 

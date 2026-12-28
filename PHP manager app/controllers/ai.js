@@ -493,11 +493,17 @@ class AiController
     if( res.skipped.length )
       showError('Not undone, changed since: ' + res.skipped.join(', '));
 
+    undone.filter(p => ['item_rename', 'item_move'].includes(p.tool)).reverse().forEach(p => {
+      const [from, to] = p.paths;
+      const bases      = this.basesOf(p, label => ! res.skipped.includes(`${label}: ${to}`));
+      if( bases.length ) this.app.editor.renameRecent([{ oldPath: to, newPath: from, bases }]);
+    });
+
     // An open snippet a change created, renamed or moved may be somewhere else now
     const editor = this.app.editor;
     const open   = editor.currentSnippetPath();
     const moved  = undone.some(p => ['snippet_create', 'snippet_duplicate', 'item_rename', 'item_move'].includes(p.tool)
-                                   && (p.path === open || p.args?.newPath === open || open?.startsWith(p.path + '/')));
+                                   && p.paths.some(path => path === open || open?.startsWith(path + '/')));
 
     await this.app.loadFiles();
     if( open && moved ) {
@@ -516,13 +522,17 @@ class AiController
   {
     const editor     = this.app.editor;
     const open       = editor.currentSnippetPath();
-    const sameSource = ! this.app.currentBasePath || this.baseOf(proposal.source) === this.app.currentBasePath;
+    const bases      = this.basesOf(proposal);
+    const sameSource = ! this.app.currentBasePath || bases.includes(this.app.currentBasePath);
+    const isRename   = ['item_rename', 'item_move'].includes(proposal.tool);
+    const [from, to] = paths;
     let   reload     = false;
 
-    if( open && sameSource ) {
-      const [from, to] = paths;
+    if( isRename )
+      editor.renameRecent([{ oldPath: from, newPath: to, bases }]);
 
-      if( ['item_rename', 'item_move'].includes(proposal.tool) && (open === from || open.startsWith(from + '/')) ) {
+    if( open && sameSource ) {
+      if( isRename && (open === from || open.startsWith(from + '/')) ) {
         editor.followRename(from, to, open === from ? 'file' : 'folder');
         reload = true;
       }
@@ -543,6 +553,13 @@ class AiController
   baseOf(label)
   {
     return Object.entries(this.app.baseFolderLabels || {}).find(([, l]) => l === label)?.[0] || null;
+  }
+
+  // Folders of all sources a proposal changes, or of those with a label `filter` accepts;
+  // one stored before it had `sources` names one
+  basesOf( proposal, filter = () => true )
+  {
+    return (proposal.sources || [proposal.source]).filter(filter).map(label => this.baseOf(label));
   }
 
   // Marks the tree row a sidebar entry points at (or the folder above it that is shown)

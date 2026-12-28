@@ -3,6 +3,7 @@ class EditorController
   constructor(app)
   {
     this.app = app;
+    this._loadRequest = null;   // the running loadSnippet, an older one is dropped
   }
 
   // path: physical path of the file; basePath: its source folder (null = last source wins);
@@ -14,17 +15,19 @@ class EditorController
     // the timer would fire against the next snippet instead.
     await this.flushAutosave();
 
-    // Only now switch the location state: the save above must still write to the old one
-    this.app.currentPath     = path.split('/').slice(0, -1).join('/');
-    this.app.currentBasePath = basePath || null;
-    this.app.currentTreePath = treePath;
-
     showLoading('editContent');
 
-    const result = await apiCall(this.app.currentDataPath, 'loadSnippet', { path, basePath });
+    const request = this._loadRequest = {};
+    const result  = await apiCall(this.app.currentDataPath, 'loadSnippet', { path, basePath });
+    if( request !== this._loadRequest ) return;   // another one was opened meanwhile, or the form closed
 
     if( result.success ) {
-      this.app.currentSnippet = result.snippet;
+      // Location and snippet change together, and only now: when loading fails the old snippet
+      // stays open, and its next save must not go to the new place
+      this.app.currentPath     = path.split('/').slice(0, -1).join('/');
+      this.app.currentBasePath = basePath || null;
+      this.app.currentTreePath = treePath;
+      this.app.currentSnippet  = result.snippet;
       this.setAutosaveStatus(null);   // a fresh snippet starts in sync
       this.renderEditForm(result.snippet);
       // Add to recent snippets and persist
@@ -389,6 +392,7 @@ class EditorController
 
     if( result && result.success ) {
       this.followRename(ctx.oldPath, newPath, ctx.type, bases);
+      this.renameRecent([{ oldPath: ctx.oldPath, newPath, bases }]);
       const modal = bootstrap.Modal.getInstance(document.getElementById('renameItemModal')) || new bootstrap.Modal(document.getElementById('renameItemModal'));
       if( modal ) modal.hide();
       if( ctx.parent ) this.app.expandedFolders.add(ctx.parent);
@@ -436,11 +440,37 @@ class EditorController
     }
   }
 
+  // Recent entries follow renamed files and folders, or clicking them only shows an error.
+  // renames: [{ oldPath, newPath, bases }], done at once - bases as in followRename()
+  renameRecent(renames)
+  {
+    let changed = false;
+
+    this.app.recentSnippets = this.app.recentSnippets.map(entry => {
+      const rename = renames.find(({ oldPath, bases }) => {
+        const knownBases = (bases || []).filter(Boolean);
+        return (entry.path === oldPath || entry.path.startsWith(oldPath + '/'))
+          && ( ! knownBases.length || ! entry.basePath || knownBases.includes(entry.basePath));
+      });
+      if( ! rename ) return entry;
+
+      changed = true;
+      const path = rename.newPath + entry.path.slice(rename.oldPath.length);
+      return { ...entry, path, name: path.split('/').pop().replace(/\.(yml|md)$/, '') };
+    });
+
+    if( ! changed ) return;
+    apiCall(this.app.currentDataPath, 'saveRecentSnippets', { data: this.app.recentSnippets });
+    this.app.search.loadRecentSnippets();
+  }
+
   clearEditForm()
   {
     // The form is going away (delete, data folder switch) - a queued save must not fire
     // against whatever takes its place
     this.clearAutosaveTimer();
+    this._loadRequest = null;
+    hideLoading('editContent');
     this.app.currentBasePath = null;
     this.app.currentTreePath = null;
     this.setAutosaveStatus(null);

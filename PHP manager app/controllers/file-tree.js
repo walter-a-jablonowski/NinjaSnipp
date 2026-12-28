@@ -524,6 +524,11 @@ class FileTreeController
                    || active.tagName === 'SELECT' || active.isContentEditable) )
       return;
 
+    // Nor from a focused button or menu: Enter there would open the last used row instead.
+    // Without a focused element (the row was rendered again) the last used row counts.
+    if( active && active !== document.body && ! active.classList.contains('tree-item') )
+      return;
+
     const current = active?.classList?.contains('tree-item')
       ? active
       : this.app._focusedTreeItem || null;
@@ -692,9 +697,15 @@ class FileTreeController
 
     // Keep expansion + selection sensible after on-disk names changed
     this._remapPaths(folderRenames);
-    const dir = parentPath ? parentPath + '/' : '';
-    ops.filter(op => op.type === 'file')
-       .forEach(op => this.app.editor.followRename(dir + op.oldName, dir + op.newName, 'file', [op.base]));
+    const dir     = parentPath ? parentPath + '/' : '';
+    const renames = ops.map(op => ({ oldPath: dir + op.oldName, newPath: dir + op.newName, type: op.type, bases: [op.base] }));
+
+    // Only the renames of the open file: one after the other, a name taken over from it would
+    // count as its next rename
+    const open = this.app.editor.currentSnippetPath();
+    renames.filter(r => r.type === 'file' && r.oldPath === open)
+           .forEach(r => this.app.editor.followRename(r.oldPath, r.newPath, 'file', r.bases));
+    this.app.editor.renameRecent(renames);
     if( parentPath ) this.app.expandedFolders.add(parentPath);
     await this.app.loadFiles();
 

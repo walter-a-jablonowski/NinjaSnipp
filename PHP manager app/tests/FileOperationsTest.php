@@ -270,4 +270,17 @@ class FileOperationsTest extends TestCase
       }
     }
   }
+
+  // On a case-insensitive file system (Windows) the new name exists already: it is the item itself
+  public function testRenameChangesTheCaseOnly() : void
+  {
+    $this->write('a/foo.yml', 'content: x');
+    $this->write('a/dir/y.yml');
+    $files = $this->manager()->files;
+
+    $files->rename('foo.yml', 'Foo.yml', [null]);
+    $files->rename('dir', 'Dir', [null]);
+
+    $this->assertSame(['Dir', 'Foo.yml'], array_values( array_diff( scandir($this->a), ['.', '..'])));
+  }
 }

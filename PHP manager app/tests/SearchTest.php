@@ -66,4 +66,14 @@ class SearchTest extends TestCase
 
     $this->assertSame(['ok.yml'], $this->paths( $this->manager()->search->search('needle')));
   }
+
+  public function testIsCaseInsensitiveForUmlauts() : void
+  {
+    $this->write('a/Übung.yml', 'content: x');
+    $this->write('a/other.yml', 'content: Viel ÄRGER');
+    $search = $this->manager()->search;
+
+    $this->assertSame(['Übung.yml'], $this->paths( $search->search('übung')));
+    $this->assertSame(['other.yml'], $this->paths( $search->search('Ärger')));
+  }
 }

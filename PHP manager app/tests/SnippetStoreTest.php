@@ -270,4 +270,35 @@ class SnippetStoreTest extends TestCase
     $this->expectExceptionMessage('Failed to duplicate snippet');
     $this->manager()->snippets->duplicate('missing.yml', 'copy.yml');
   }
+
+  // YAML reads an unquoted date as a timestamp, which would be saved as a number
+  public function testUnquotedDatesStayDates() : void
+  {
+    $this->write('a/x.yml', "created: 2025-10-01\nusage:\n  vars:\n    day: 2025-10-02\ncontent: x\n");
+    $snippets = $this->manager()->snippets;
+
+    $snippet = $snippets->load('x.yml');
+    $this->assertSame('2025-10-01', $snippet['created']);
+    $this->assertSame('2025-10-02', $snippet['usage']['vars']['day']);
+
+    $snippets->save('x.yml', $snippet);
+    $this->assertEquals($snippet, $snippets->load('x.yml'));       // the key order is the file format's
+
+    $saved = $snippets->save('y.yml', ['_type' => 'yml', 'usage' => 'day: 2025-10-02', 'content' => 'x']);
+    $this->assertSame(['day' => '2025-10-02'], $saved['usage']);
+  }
+
+  // Everything goes out as JSON, which takes UTF-8 only
+  public function testReadsFilesOfOtherEncodings() : void
+  {
+    $this->write('a/ansi.md', "Gr\xFC\xDFe");
+    $this->write('a/ansi.yml', "content: Gr\xFC\xDFe");
+    $this->write('a/bom.yml', "\xEF\xBB\xBFid: one\ncontent: Grüße");
+    $snippets = $this->manager()->snippets;
+
+    $this->assertSame('Grüße', $snippets->load('ansi.md')['content']);
+    $this->assertSame('Grüße', $snippets->load('ansi.yml')['content']);
+    $this->assertSame('one', $snippets->load('bom.yml')['id']);
+    $this->assertSame('Grüße', $snippets->load('bom.yml')['content']);
+  }
 }

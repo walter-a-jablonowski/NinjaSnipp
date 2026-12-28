@@ -539,7 +539,7 @@
     const nextTheme = this.getNextThemePreference();
     this.applyThemePreference(nextTheme);
     this.tree._folderColors = null;
-    this.tree.renderTree();
+    if( ! this.isSearchMode ) this.tree.renderTree();   // search results stay, they have no colors
     this.userSettings.theme = nextTheme;
     const payload = { settings: { theme: nextTheme } };
     const res = await apiCall(this.currentDataPath, 'setUserSettings', payload);
@@ -564,6 +564,8 @@
 
   async changeDataFolder(dataPath)
   {
+    await this.editor.flushAutosave();   // the edits just made belong to the old data set
+
     this.currentDataPath = dataPath;
     const result = await apiCall(this.currentDataPath, 'setDataPath', { dataPath });
 

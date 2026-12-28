@@ -94,7 +94,7 @@ class FileTree
         foreach( $group as $idx => $item )
         {
           if( $idx > 0 ) {
-            $item['fsPath'] = $item['path'];
+            $item['fsPath'] = $item['fsPath'] ?? $item['path'];   // a link has its target already
             $item['path']   = "{$item['path']}#$idx";
           }
           $items[] = $item;
@@ -107,7 +107,7 @@ class FileTree
 
   private function listFolder( string $basePath, ?string $color, string $subPath ) : array
   {
-    $fullPath = $basePath . ($subPath ? "/$subPath" : '');
+    $fullPath = $basePath . ($subPath !== '' ? "/$subPath" : '');
 
     if( ! is_dir($fullPath) )
       return [];
@@ -120,7 +120,7 @@ class FileTree
         continue;
 
       $filePath     = "$fullPath/$file";
-      $relativePath = $subPath ? "$subPath/$file" : $file;
+      $relativePath = $subPath !== '' ? "$subPath/$file" : $file;
       $extension    = pathinfo($file, PATHINFO_EXTENSION);
 
       if( is_dir($filePath) )
@@ -162,7 +162,7 @@ class FileTree
   // marker's own source first, then in the others
   private function resolveLink( string $targetName, string $subPath, string $markerBase, ?string $color ) : ?array
   {
-    $treePrefix = $subPath ? "$subPath/" : '';
+    $treePrefix = $subPath !== '' ? "$subPath/" : '';
 
     $folders = $this->sources->getFolders();
     usort($folders, fn($a, $b) => ($b['path'] === $markerBase) <=> ($a['path'] === $markerBase));

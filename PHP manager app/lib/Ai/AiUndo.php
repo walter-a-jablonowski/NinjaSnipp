@@ -3,6 +3,7 @@
 namespace SnippetManager\Ai;
 
 use RuntimeException;
+use SnippetManager\FileOperations;
 
 // Undo of the AI's changes, per answer. Every change applied from an answer is recorded
 // under the answer's checkpoint (users/<user>/ai_undo/<checkpoint>/), with what it touched
@@ -79,7 +80,7 @@ class AiUndo
     {
       foreach( array_reverse($entry['moves']) as [$from, $to] )
       {
-        if( file_exists($to) && ! file_exists($from) && (is_dir( dirname($from)) || @mkdir( dirname($from), 0755, true)) && @rename($to, $from) )
+        if( file_exists($to) && ! FileOperations::isTaken($from, $to) && (is_dir( dirname($from)) || @mkdir( dirname($from), 0755, true)) && @rename($to, $from) )
           $restored++;
         else
           $skipped[] = $to;

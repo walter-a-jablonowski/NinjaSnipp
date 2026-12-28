@@ -168,4 +168,25 @@ class FileTreeTest extends TestCase
 
     $this->assertSame(['1.yml'], $seen);
   }
+
+  // The link has to keep its own target, not the path of the file it is listed beside
+  public function testLinkBesideAFileOfTheSameName() : void
+  {
+    $this->write('a/style.yml');
+    $this->write('a/sub/style.yml');
+    $this->write('b/sub/INCLUDE style');
+
+    $items = $this->manager()->tree->listFiles('sub');
+
+    $this->assertSame(['sub/style.yml', 'sub/style.yml#1'], $this->names($items));
+    $this->assertSame('style.yml', $items[1]['fsPath']);
+  }
+
+  public function testFolderNamedZero() : void
+  {
+    $this->write('a/0/x.yml');
+    $this->write('a/y.yml');
+
+    $this->assertSame(['0/x.yml'], $this->names( $this->manager()->tree->listFiles('0')));
+  }
 }

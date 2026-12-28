@@ -249,11 +249,13 @@ class SnippetForm
     const onInput = (e) => {
       const el = e.currentTarget;
       if( el.classList.contains('ph') ) {
-        el.dataset.edited = '1';
         const name = el.dataset.ph;
         const value = el.textContent;
         const group = this.groups.get(name) || [];
-        group.forEach(node => { if( node !== el ) node.textContent = value; });
+        group.forEach(node => {
+          node.dataset.edited = '1';     // all of them, or leaving another one resets the value
+          if( node !== el ) node.textContent = value;
+        });
       }
       this.updateText();
     };

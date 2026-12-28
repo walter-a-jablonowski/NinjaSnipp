@@ -260,4 +260,23 @@ class AiChangesTest extends TestCase
 
     $this->assertSame('B', $this->propose('snippet_update', ['path' => 'x.yml', 'fields' => ['short' => 's']], $settings)['source']);
   }
+
+  public function testRenameChangesTheCaseOnly() : void
+  {
+    $this->write('a/foo.yml', 'content: x');
+
+    $this->proposeAndApply('item_rename', ['path' => 'foo.yml', 'newName' => 'Foo']);
+
+    $this->assertContains('Foo.yml', scandir($this->a));
+  }
+
+  // The sidebar has to know every source a change happened in, to keep an open snippet in step
+  public function testNamesAllSourcesOfAChange() : void
+  {
+    $this->write('a/dir/x.yml', 'content: x');
+    $this->write('b/dir/y.yml', 'content: y');
+
+    $this->assertSame(['A', 'B'], $this->propose('item_rename', ['path' => 'dir', 'newName' => 'new'])['sources']);
+    $this->assertSame(['B'], $this->propose('snippet_delete', ['path' => 'dir/y.yml'])['sources']);
+  }
 }

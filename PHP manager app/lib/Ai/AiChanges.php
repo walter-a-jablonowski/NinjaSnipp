@@ -4,6 +4,7 @@ namespace SnippetManager\Ai;
 
 use RuntimeException;
 use SnippetManager\ColorStore;
+use SnippetManager\FileOperations;
 use Symfony\Component\Yaml\Yaml;
 
 // The write tools. A call is never run when the model makes it: it becomes a proposal the
@@ -12,7 +13,7 @@ use Symfony\Component\Yaml\Yaml;
 // Both go through prepare(), which checks a call against the library as it is now and
 // works out what it would change:
 //   label     one line for the sidebar row
-//   path      the item, source  its source label
+//   path      the item, source  its source label, sources  all it changes (a merged folder)
 //   preview   [['field', 'before', 'after'], ...] read from the files, never from the model
 //   warnings  what else the change affects (includes by name, links, shared sources)
 //   hash      md5 of what the change is based on, null when its own checks guard it
@@ -299,7 +300,7 @@ class AiChanges
     $bases = $folder ? $this->lib->folderBases($path, $source) : [$this->lib->locateFile($path, $source)];
 
     foreach( $bases as $base )
-      if( file_exists("$base/$newPath") )
+      if( FileOperations::isTaken("$base/$newPath", "$base/$path") )
         throw new RuntimeException("$newPath exists already in " . $this->lib->label($base));
 
     // A move keeps the name, so includes still find the snippet; a rename does not
@@ -358,12 +359,14 @@ class AiChanges
 
   // The common shape of a change. $options:
   //   hash     see the class comment (default null)
-  //   bases    every source it writes to, for the shared-source warning (default [$base])
+  //   bases    every source it writes to (default [$base])
   //   paths    what to refresh (default [$path])
   //   effects  see the class comment (default: the one file $base/$path)
   private function change( string $label, string $path, string $base, array $preview, array $warnings, callable $apply, array $options = [] ) : array
   {
-    foreach( $options['bases'] ?? [$base] as $b )
+    $bases = $options['bases'] ?? [$base];
+
+    foreach( $bases as $b )
     {
       $others = $this->lib->sharedWith($b);
       if( $others )
@@ -374,6 +377,7 @@ class AiChanges
       'label'    => $label,
       'path'     => $path,
       'source'   => $this->lib->label($base),
+      'sources'  => array_map([$this->lib, 'label'], $bases),
       'preview'  => $preview,
       'warnings' => $warnings,
       'hash'     => $options['hash'] ?? null,

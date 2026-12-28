@@ -13,6 +13,7 @@ class SearchController
     if( ! query ) return;
 
     this._historyIndex = null;
+    this.hideSearchHistory();
     this.app.searchHistory = this.app.searchHistory.filter(item => item !== query);
     this.app.searchHistory.unshift(query);
     this.app.searchHistory = this.app.searchHistory.slice(0, 20);

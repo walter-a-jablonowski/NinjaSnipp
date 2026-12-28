@@ -162,15 +162,21 @@ class WinController
     }
     if( result.unchanged ) return;
 
-    // The data sets in the select come with the page: reload it when they changed
-    const rendered = [...this.el.pickDataSet.options].map(option => option.value).filter(value => value !== '');
-    if( rendered.join('\n') !== result.dataSets.join('\n') ) {
-      location.reload();
-      return;
-    }
-
+    this.updateDataSets( result.dataSets.map(String));
     this.snippets = result.snippets;
     this.stamp    = result.stamp;
+  }
+
+  // The data sets in the select come with the page, which the Win app loads only once. No
+  // reload when they changed: the message the page was opened with would be lost.
+  updateDataSets(labels)
+  {
+    const select  = this.el.pickDataSet;
+    const current = select.value;
+    const [all]   = select.options;
+
+    select.replaceChildren( all, ...labels.map(label => new Option(label, label)));
+    select.value = labels.includes(current) ? current : '';
   }
 
   // The entries for the filter: every word must be in the name, folder, sc or short;

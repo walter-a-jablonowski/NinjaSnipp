@@ -11,8 +11,9 @@ namespace SnippetManager;
 // render() resolves everything to plain text.
 class Renderer
 {
-  // An include stands on a line of its own; the indent is kept for includedSameIndent
-  private const INCLUDE_PATTERN = '/^(\s*)\{\{\s*include:\s*["\']([^"\']+)["\']\s*\}\}/m';
+  // An include stands on a line of its own; the indent is kept for includedSameIndent (blanks
+  // only: with \s it would take in the blank lines above)
+  private const INCLUDE_PATTERN = '/^([^\S\n]*)\{\{\s*include:\s*["\']([^"\']+)["\']\s*\}\}/m';
   // Mirrored by extractContentMaybes() in lib/functions.js (case-sensitive like there)
   private const MAYBE_NAME_PATTERN = '/\{\{\s*MAYBE:\s*([^}]+?)\s*\}\}/';
 
@@ -239,8 +240,10 @@ class Renderer
   // copy output (SnippetForm.updateText) then is the same text as render() gives.
   private function processMaybeBlocks( string $content, bool $forInline ) : string
   {
-    // Consumes the whole tag lines (leading spaces + tag + trailing newline) so no blank lines remain
-    $pattern = '/([^\S\n]*)\{\{\s*MAYBE:\s*([^}]+)\s*\}\}[^\S\n]*\n?(.*?)[^\S\n]*\{\{\s*END-MAYBE\s*\}\}([^\S\n]*)(\n?)/s';
+    // Consumes the whole tag lines (leading spaces + tag + trailing newline) so no blank lines remain.
+    // The block is text without MAYBE tags or whole blocks (?R), so a nested END closes its own block.
+    $inner   = '(?:[^{]++|\{(?!\{\s*(?:MAYBE:|END-MAYBE\s*\}\}))|(?R))*+';
+    $pattern = '/([^\S\n]*)\{\{\s*MAYBE:\s*([^}]+)\s*\}\}[^\S\n]*\n?(' . $inner . ')\{\{\s*END-MAYBE\s*\}\}([^\S\n]*)(\n?)/';
 
     return preg_replace_callback($pattern, function( $matches ) use ( $content, $forInline ) {
 
@@ -250,7 +253,7 @@ class Renderer
       $before    = $offset > 0 && $content[$offset - 1] !== "\n" ? $matches[1][0] : '';   // the indent of a tag line is no text
       $after     = $lineBreak === '' ? $matches[4][0] : '';
 
-      $block = rtrim( ltrim($matches[3][0], "\n"), "\n ");   // no extra blank lines from the block
+      $block = rtrim( ltrim( rtrim($matches[3][0], " \t"), "\n"), "\n ");   // no indent of the END tag, no extra blank lines
       $block = $this->processMaybeBlocks($block, $forInline) . $lineBreak;
 
       if( $forInline )

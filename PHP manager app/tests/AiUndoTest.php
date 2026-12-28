@@ -105,4 +105,13 @@ class AiUndoTest extends TestCase
     $this->expectExceptionMessage('Invalid undo checkpoint');
     $this->undo()->undo('../x');
   }
+
+  public function testUndoesARenameOfTheCaseOnly() : void
+  {
+    $this->write('a/foo.yml', 'content: x');
+    $this->accept('item_rename', ['path' => 'foo.yml', 'newName' => 'Foo'], 'cp_1');
+
+    $this->assertSame([], $this->undo()->undo('cp_1')['skipped']);
+    $this->assertContains('foo.yml', scandir($this->a));
+  }
 }

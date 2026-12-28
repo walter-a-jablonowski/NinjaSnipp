@@ -17,7 +17,7 @@ class Search
 
   public function search( string $query ) : array
   {
-    $query   = strtolower($query);
+    $query   = mb_strtolower($query);
     $results = [];
 
     $this->tree->walk( function( array $item, string $fsPath ) use ( $query, &$results ) {
@@ -29,7 +29,7 @@ class Search
 
       if( $item['type'] === 'folder' )
       {
-        if( strpos(strtolower($item['name']), $query) !== false )
+        if( strpos(mb_strtolower($item['name']), $query) !== false )
           $results[] = ['path' => $fsPath, 'name' => $item['name'], 'type' => 'folder', 'basePath' => $base, 'snippet' => null];
         return;
       }
@@ -56,7 +56,7 @@ class Search
   private function score( array $result, string $query ) : int
   {
     if( $result['type'] === 'folder' )
-      return $this->nameScore( strtolower($result['name']), $query, 80, 40, 20);
+      return $this->nameScore( mb_strtolower($result['name']), $query, 80, 40, 20);
 
     $snippet = $result['snippet'];
     $sc      = $this->text($snippet['sc'] ?? '');
@@ -96,12 +96,12 @@ class Search
       foreach( $value as $key => $item )
       {
         if( ! is_int($key) )
-          $parts[] = strtolower((string)$key);
+          $parts[] = mb_strtolower((string)$key);
         $parts[] = $this->text($item);
       }
       return implode(' ', $parts);
     }
 
-    return is_scalar($value) ? strtolower((string)$value) : '';
+    return is_scalar($value) ? mb_strtolower((string)$value) : '';
   }
 }

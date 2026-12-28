@@ -146,7 +146,7 @@ class FileOperations
 
       if( ! file_exists($old) )                 // a merged folder may miss in some source
         continue;
-      if( file_exists($new) )
+      if( self::isTaken($new, $old) )
         throw new \RuntimeException('Target already exists');
 
       $jobs[] = [$old, $new];
@@ -172,6 +172,17 @@ class FileOperations
     // the new name and parent; a folder's own color lives inside it and moves with it
     foreach( $jobs as [$old, $new] )
       $this->colors->moveFileColor( dirname($old), basename($old), basename($new), dirname($new));
+  }
+
+  // Whether $newPath is in use by another item than $oldPath, which is about to get that name.
+  // Windows finds "Foo.yml" when there is a "foo.yml": then it is the item itself.
+  public static function isTaken( string $newPath, string $oldPath ) : bool
+  {
+    if( ! file_exists($newPath) )
+      return false;
+
+    $real = realpath($newPath);
+    return $real === false || $real !== realpath($oldPath);
   }
 
   // Renames a batch of siblings at once (drag & drop renumbering), possibly across sources.

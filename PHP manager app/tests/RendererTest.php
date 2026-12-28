@@ -174,4 +174,38 @@ class RendererTest extends TestCase
     foreach( $cases as $case )
       $this->assertSame( $case['unwrapped'], $renderer->unwrap($case['text']), $case['description']);
   }
+
+  // The blank lines above an include are not its indent
+  public function testIncludeAfterBlankLines() : void
+  {
+    $this->write('a/footer.yml', "content: |\n  line 1\n  line 2\n");
+
+    foreach( [true, false] as $sameIndent )
+    {
+      $settings = ['render' => ['includedSameIndent' => $sameIndent]];
+      $this->assertSame("Top\n\n\nline 1\nline 2\n\nEnd", $this->render("Top\n\n\n{{ include: \"footer\" }}\n\nEnd", [], $settings));
+    }
+
+    $this->assertSame("Top\n\n  line 1\n  line 2", $this->render("Top\n\n  {{ include: \"footer\" }}"));
+    $this->assertSame("Top\n\n<<<INC:START:footer>>>line 1\nline 2<<<INC:END>>>",
+      $this->compose("Top\n\n{{ include: \"footer\" }}", ['render' => ['highlightInclude' => true]]));
+  }
+
+  public function testNestedMaybeBlocks() : void
+  {
+    $renderer = $this->manager()->renderer;
+    $snippet  = ['content' => "{{ MAYBE: Outer }}\none\n{{ MAYBE: Inner }}\ntwo\n{{ END-MAYBE }}\nthree\n{{ END-MAYBE }}\nend"];
+
+    $this->assertSame("one\ntwo\nthree\nend", $renderer->render($snippet));
+    $this->assertSame("one\nthree\nend", $renderer->render($snippet, [], ['Inner']));
+    $this->assertSame('end', $renderer->render($snippet, [], ['Outer']));
+    $this->assertSame("<<<MAYBE:START:Outer>>>one\n<<<MAYBE:START:Inner>>>two\n<<<MAYBE:END>>>three\n<<<MAYBE:END>>>end", $renderer->compose($snippet));
+  }
+
+  public function testLongMaybeBlock() : void
+  {
+    $text = str_repeat("some { text } with {{ name=x }} in it\n", 20000);
+
+    $this->assertStringStartsWith('some { text } with x in it', $this->render("{{ MAYBE: Long }}\n$text{{ END-MAYBE }}\n"));
+  }
 }

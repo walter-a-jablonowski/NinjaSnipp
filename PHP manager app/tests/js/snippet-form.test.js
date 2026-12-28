@@ -192,3 +192,38 @@ test('a placeholder in an enabled MAYBE block inside a disabled one is hidden', 
 test('a var row without placeholders in the content stays visible', () => {
   assert.deepEqual( hiddenVars(['unused'], []), []);
 });
+
+
+// Placeholders used more than once share their value
+
+test('a typed value survives a visit to another use of the placeholder', () => {
+  const element = () => {
+    const handlers = {};
+    return {
+      dataset: { ph: 'name', default: '' }, textContent: '', handlers,
+      classList: { add: () => {}, remove: () => {}, contains: c => c === 'ph' || c === 'ph-text' },
+      hasAttribute: () => false,
+      addEventListener: ( type, handler ) => { handlers[type] = handler; }
+    };
+  };
+  const [first, second] = [element(), element()];
+  const form = new SnippetForm({ inline: { childNodes: [], querySelectorAll: selector => selector === '.ph' ? [first, second] : [] } });
+  const fire = ( el, type ) => el.handlers[type]({ currentTarget: el });
+  form.bindInlinePlaceholderEvents();
+
+  fire(first, 'focus');
+  first.textContent = 'Bob';
+  fire(first, 'input');
+  fire(first, 'blur');
+  fire(second, 'focus');
+  fire(second, 'blur');
+
+  assert.deepEqual( [first.textContent, second.textContent], ['Bob', 'Bob']);
+
+  fire(second, 'focus');               // emptied: back to the default, as before
+  second.textContent = '';
+  fire(second, 'input');
+  fire(second, 'blur');
+
+  assert.deepEqual( [first.textContent, second.textContent], ['', '']);
+});

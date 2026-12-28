@@ -155,6 +155,7 @@ Only `content` is enforced. The editor blocks saving when `content` is empty (`C
   {{ END-MAYBE }}
   behind
   ```
+- Optional text blocks can be nested, an inner block goes with its outer one
 - Trick for optional text: `{{optional=My optional text}}`
 
 ### Sample
@@ -221,4 +222,4 @@ composer test:js     # JS, needs Node 22+ (no npm packages)
 
 Every PHP test runs on a fresh temporary data set with two sources, so no real data is touched.
 
-The JS tests cover the front-end logic that has no DOM dependency: placeholder parsing, the inline snippet view, copy output, tree state and drag & drop renumbering. Var row visibility uses a small stand-in for the few DOM elements it touches. `tests/js/load.js` runs the browser scripts unchanged. The placeholder cases in `tests/fixtures/placeholders.json` run against both the PHP and the JS parser, and the copy output cases in `tests/fixtures/unwrap.json` against both unwrap functions, so the two stay in sync.
+The JS tests cover the front-end logic that has no DOM dependency: placeholder parsing, the inline snippet view, copy output, tree state, drag & drop renumbering, and that the open and recent snippets follow renames. Var row visibility and repeated placeholders use small stand-ins for the few DOM elements they touch. `tests/js/load.js` runs the browser scripts unchanged. The placeholder cases in `tests/fixtures/placeholders.json` run against both the PHP and the JS parser, and the copy output cases in `tests/fixtures/unwrap.json` against both unwrap functions, so the two stay in sync.

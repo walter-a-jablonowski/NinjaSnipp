@@ -61,12 +61,13 @@ class SnippetStore
       return null;
 
     $name = pathinfo($fullPath, PATHINFO_FILENAME);
+    $text = $this->toUtf8( file_get_contents($fullPath));
 
     switch( pathinfo($fullPath, PATHINFO_EXTENSION) )
     {
       case 'yml':
         try {
-          $data = Yaml::parse(file_get_contents($fullPath));
+          $data = $this->parseYaml($text);
         }
         catch( ParseException $e ) {
           return null;
@@ -79,10 +80,36 @@ class SnippetStore
         return array_merge($data, ['_type' => 'yml', '_name' => $name]);
 
       case 'md':
-        return ['_type' => 'md', '_name' => $name, 'content' => file_get_contents($fullPath)];
+        return ['_type' => 'md', '_name' => $name, 'content' => $text];
     }
 
     return null;
+  }
+
+  // Everything goes to the client as JSON, which takes UTF-8 only: one file in the Windows
+  // code page would make a whole answer (search, Win app) fail. A BOM would end up in the first key.
+  private function toUtf8( string $text ) : string
+  {
+    if( strncmp($text, "\xEF\xBB\xBF", 3) === 0 )
+      $text = substr($text, 3);
+
+    return mb_check_encoding($text, 'UTF-8') ? $text : mb_convert_encoding($text, 'UTF-8', 'Windows-1252');
+  }
+
+  // An unquoted date (created: 2025-10-01) is a timestamp in YAML. Kept as the text it was
+  // written as, a save would else replace it with a number.
+  private function parseYaml( string $text )
+  {
+    $data = Yaml::parse($text, Yaml::PARSE_DATETIME);
+
+    // In an array, so that a date alone is reached too
+    $wrapped = [$data];
+    array_walk_recursive( $wrapped, function( &$value ) {
+      if( $value instanceof \DateTimeInterface )
+        $value = $value->format( $value->format('H:i:s') === '00:00:00' ? 'Y-m-d' : 'c');
+    });
+
+    return $wrapped[0];
   }
 
   // Writes a snippet and returns it as stored (usage parsed back into an array, so the
@@ -247,7 +274,7 @@ class SnippetStore
       return '';
 
     try {
-      $parsed = Yaml::parse($usage);
+      $parsed = $this->parseYaml($usage);
     }
     catch( ParseException $e ) {
       throw new \RuntimeException('Usage is not valid YAML: ' . $e->getMessage());
